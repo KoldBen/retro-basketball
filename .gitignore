@@ -1,5 +1,7 @@
 # local editor/assistant settings
 .claude/
+# the agent team's working notes, plans and playtest sheet (local only)
+team/
 # OS clutter
 .DS_Store
 Thumbs.db
