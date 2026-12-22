@@ -1,0 +1,9 @@
+# local editor/assistant settings
+.claude/
+# OS clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+# tooling leftovers
+node_modules/
+*.log
