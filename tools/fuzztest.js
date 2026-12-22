@@ -130,7 +130,9 @@ function test() {
     for (let i = 0; i < CLUTCH.length; i++) {
       K.start(i); K.intro = false;
       let n = 0;
-      while (n++ < 60 * 90 && !K.recorded) frames(1, 'clutch');
+      // GAME SPEED NORMAL runs at 0.8 and mashing adds fouls and free throws:
+      // the 40 s comeback can take ~95 s of frames, so allow 150 s
+      while (n++ < 60 * 150 && !K.recorded) frames(1, 'clutch');
       if (!K.recorded) problems.push('clutch ' + CLUTCH[i].id + ' never finished (phase ' + K.m.phase + ')');
     }
     out.push('clutch mashed: ' + CLUTCH.length + ' challenges finished');

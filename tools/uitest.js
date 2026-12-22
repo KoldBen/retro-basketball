@@ -47,8 +47,10 @@ const sandbox = {
   window: null,
 };
 sandbox.__screen = makeCanvas();
+// --size WxH: pretend the window is that big (1024x768 = iPad, 1102x540 = a wide window)
+const SIZE = (() => { const i = process.argv.indexOf('--size'); const m = i >= 0 && String(process.argv[i + 1]).match(/^(\d+)x(\d+)$/); return m ? [+m[1], +m[2]] : [1280, 720]; })();
 sandbox.window = {
-  devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720,
+  devicePixelRatio: 1, innerWidth: SIZE[0], innerHeight: SIZE[1],
   addEventListener: (t, f) => { (listeners[t] = listeners[t] || []).push(f); }, removeEventListener() {},
   localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
   AudioContext: undefined,
@@ -251,4 +253,4 @@ function test() {
   return log.join('\n') + '\n--- ERRORS: ' + errors.length + '\n' + errors.join('\n');
 }
 console.log(vm.runInContext('(' + test.toString() + ')()', ctx));
-if (LAYOUT) console.log(vm.runInContext('__LC.report()', ctx));
+if (LAYOUT) console.log('window ' + SIZE.join('x') + ' -> game screen ' + vm.runInContext('Gfx.W + "x" + Gfx.H', ctx) + '\n' + vm.runInContext('__LC.report()', ctx));

@@ -42,8 +42,15 @@
       box = nb;
     }
     const a = Gfx.ctx.globalAlpha;
-    LC.texts.push(Object.assign(box, { s, alpha: a == null ? 1 : a, scroll: LC.clips.length > 0, decor: LC.decor > 0 }));
+    LC.texts.push(Object.assign(box, { s, alpha: a == null ? 1 : a, scroll: LC.clips.length > 0, decor: LC.decor > 0, slide: slidingIn() }));
     return w;
+  };
+  // the match intro slides the team badges and city names in from the screen
+  // edges during its first 0.4 s (hud.js introOverlay: m.pt * 2.5): starting
+  // off screen is the animation, not a layout bug (overlaps still count)
+  const slidingIn = () => {
+    const m = Game.screen && Game.screen.m;
+    return !!(m && m.phase === 'intro' && m.pt < 0.4);
   };
 
   const bs = UI.beginScroll, es = UI.endScroll;
@@ -108,7 +115,7 @@
     }
     const T = LC.texts.filter(t => t.alpha >= 0.35);
     for (const t of T) {
-      if (decor(t)) continue;
+      if (decor(t) || t.slide) continue;
       if (t.x0 < 0 || t.x1 > W || t.y0 < 0 || t.y1 > H) add('OFFSCREEN', w, '"' + t.s + '"' + (t.x0 < 0 ? ' left' : '') + (t.x1 > W ? ' right' : '') + (t.y0 < 0 ? ' top' : '') + (t.y1 > H ? ' bottom' : ''));
     }
     for (let i = 0; i < T.length; i++) {
