@@ -42,6 +42,14 @@ shoots. Near the rim, SHOOT lays it up or dunks. Sprinting and crossovers are
 automatic: keep running one way to sprint, cut hard next to a defender to cross
 him over. Pass to a teammate cutting to the rim for an alley-oop.
 
+Passing is automatic once the ball leaves your hands: the teammate runs to meet
+it on his own, so aim at him and press PASS. Press SHOOT while the pass is on
+its way and he shoots as soon as he catches it.
+
+**Game speed**: SETTINGS (or OPTIONS in the pause menu) > GAME SPEED. NORMAL is
+the default, SLOW gives you even more time to react, and FAST is the original
+arcade pace. The clocks slow down too, so scores come out the same at every speed.
+
 On a keyboard everything sits under your left hand (WASD, E, Space); J and K
 also still shoot and pass. Phones and tablets (iPad included) play in landscape
 with a floating thumb stick on the left half of the screen and big SHOOT and
@@ -79,4 +87,5 @@ to foul and stop the clock.
   button mashing through every mode), `inputtest.js` (one press = one action
   at 60/120/144/240 Hz), `careerfuzz.js` (presses random buttons on every
   screen through whole seasons), `contesttest.js` (3-point contest rounds),
-  `clutchtest.js` (clutch challenges)
+  `clutchtest.js` (clutch challenges), `passtest.js` (a scripted player aims
+  passes the way a person does and counts how many are caught)

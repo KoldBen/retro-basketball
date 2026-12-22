@@ -455,15 +455,18 @@ Screens.contest = {
       if (now !== before && now > 0) Snd.tick();
       if (this.countT >= 2.4) { this.stage = 'play'; Snd.whistle(); m.say('GO!', '#3ddc84', true, 0.9); }
     }
+    // game time: the GAME SPEED setting slows the shooter, so the clock and the racks slow
+    // with him and the round stays fair against the computer's shooters
+    const gdt = dt * m.speedK;
     if (this.stage === 'play' && !this.over) {
       const before = Math.ceil(this.clock);
-      this.clock -= dt;
+      this.clock -= gdt;
       if (this.clock <= 5 && Math.ceil(this.clock) !== before && this.clock > 0) Snd.tick();
       if (this.clock <= 0) { this.clock = 0; this.buzzer(); }
     }
     m.update(dt);
-    if (this.stage === 'play') this.updateRacks(dt);
-    for (const cb of this.balls) this.updateBall(cb, dt);
+    if (this.stage === 'play') this.updateRacks(gdt);
+    for (const cb of this.balls) this.updateBall(cb, gdt);
     this.balls = this.balls.filter(cb => !cb.gone);
     m.props = this.rackProps.concat(this.balls.map(cb => ({
       depth: () => {

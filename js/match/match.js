@@ -10,6 +10,10 @@ const DIFF = [
   { name: 'HALL OF FAME', aiShoot: 0.045, userShoot: -0.02, window: 0.7, react: 0.11, aiSteal: 1.45, userSteal: -0.04, aiIQ: 1.0, protect: 1.0 },
 ];
 
+// GAME SPEED (Settings and the pause menu): the whole game runs slower or faster, clocks
+// included, so scores and stats come out the same at every speed. FAST is the original pace.
+const GAME_SPEEDS = [{ name: 'SLOW', k: 0.65 }, { name: 'NORMAL', k: 0.8 }, { name: 'FAST', k: 1 }];
+
 // ---------------------------------------------------------------
 //  particles & floating text
 // ---------------------------------------------------------------
@@ -165,6 +169,9 @@ class Match {
   }
 
   get all() { return this.teams[0].active.concat(this.teams[1].active); }
+  // the GAME SPEED setting, read live so a change in the pause menu applies at once
+  // (the title-screen demo always runs at full speed)
+  get speedK() { return this.demo ? 1 : (GAME_SPEEDS[this.settings.speed] || GAME_SPEEDS[1]).k; }
   // trailing late and the leader can run out the clock: foul to get the ball back
   mustFoul(side) {
     if (this.practice || this.phase !== 'live' || this.period < 4) return false;
@@ -218,8 +225,8 @@ class Match {
   //  main update
   // ---------------------------------------------------------------
   update(rdt) {
-    let scale = 1;
-    if (this.slowT > 0) { this.slowT -= rdt; scale = this.slowScale; }
+    let scale = this.speedK;
+    if (this.slowT > 0) { this.slowT -= rdt; scale *= this.slowScale; }
     if (this.fastForward()) scale *= 2.4;
     const dt = rdt * scale;
     this.timeScale = scale;
@@ -629,12 +636,23 @@ class Match {
     const b = this.ball;
     const onOff = this.offense === this.userSide;
     u.defStance = false;
+    // a pass is on its way to him: he runs to meet the ball on his own, whatever the stick
+    // says (aiming at him used to carry him right past it). SHOOT pressed now is saved for
+    // the catch instead of jumping: he shoots as soon as he has the ball.
+    const inc = b.state === 'pass' && b.pass && b.pass.to === u ? b.pass : null;
+    if (inc) {
+      if (Input.stepPressed('shoot') && !inc.oop) u.catchShoot = true;
+      return u.state === 'move' || u.state === 'catch' ? u.seek(inc.tx, inc.ty, true) : { x: 0, y: 0 };
+    }
+    if (!u.hasBall) u.catchShoot = false;
     this.autoSprint(u, mv, dt);
     const canAct = u.state === 'move' || u.state === 'catch';
     // ---------- with the ball ----------
     if (u.hasBall) {
       if (canAct) {
-        if (Input.stepPressed('shoot')) {
+        const shootNow = Input.stepPressed('shoot') || u.catchShoot;
+        u.catchShoot = false;
+        if (shootNow) {
           const hoop = MH.attackHoop(this, u.side);
           const d = MH.dist(u, hoop);
           const towards = (hoop.x - u.x) * u.vx + (hoop.y - u.y) * u.vy > 0;
@@ -1018,7 +1036,7 @@ class Match {
     b.pass = { from, to, sx: hp.x, sy: hp.y, sz: hp.z, tx, ty, tz: oop ? 10.2 : 4.3, T, t: 0, lob, oop, apex: lob ? (oop ? 3.5 : 6) : Math.min(2, dist * 0.04), checked: new Set(), inbound };
     b.lastTouch = from; b.lastTeam = from.side;
     from.setState('pass');
-    to.passFrom = from; to.passTime = this.time;
+    to.passFrom = from; to.passTime = this.time; to.catchShoot = false;
     if (this.sounds) Snd.swipe();
   }
 
@@ -1120,6 +1138,13 @@ class Match {
   updatePass(dt) {
     const b = this.ball, s = b.pass;
     s.t += dt;
+    // the ball follows its man: the aim point slides with the receiver, so a pass still
+    // reaches him if he gets bumped or changes direction (alley-oops aim at the rim instead)
+    if (!s.oop && s.t < s.T) {
+      const to = s.to, rem = s.T - s.t, f = Math.min(1, dt * 8);
+      s.tx += (U.clamp(to.x + to.vx * rem * 0.6, 1.5, Court.LEN - 1.5) - s.tx) * f;
+      s.ty += (U.clamp(to.y + to.vy * rem * 0.6, 1.5, Court.WID - 1.5) - s.ty) * f;
+    }
     const k = Math.min(1, s.t / s.T);
     b.x = U.lerp(s.sx, s.tx, k); b.y = U.lerp(s.sy, s.ty, k);
     b.z = U.lerp(s.sz, s.tz, k) + s.apex * 4 * k * (1 - k);
@@ -1133,6 +1158,7 @@ class Match {
         if (s.from.side === this.userSide) pi *= this.diff.protect;
         if (d === this.user && d.state === 'reach') pi += 0.25;
         if (Math.random() < pi) {
+          s.to.catchShoot = false;
           if (Math.random() < 0.55) {
             b.stealer = d; b.stealVictim = s.from;
             this.gainPossession(d);
@@ -1159,6 +1185,7 @@ class Match {
       const dd = U.dist(to.x, to.y, b.x, b.y);
       if (to.airborne && dd < 2.4 && Math.abs(b.z - (to.z + to.reach)) < 2.2) {
         b.give(to);
+        to.catchShoot = false;
         // he may have jumped on his own (you pressed SHOOT while the lob was up): he finishes it too
         if (!to.drive) { to.setState('drive'); to.drive = { phase: 'leap', t: 0, kind: 'dunk', released: false, oop: true, apexT: 0.2 }; }
         to.drive.released = true;
@@ -1182,6 +1209,7 @@ class Match {
       }
     }
     if (k >= 1) {
+      to.catchShoot = false;
       b.loose((s.tx - s.sx) / s.T * 0.5, (s.ty - s.sy) / s.T * 0.5, -1);
       if (s.inbound) this.clockRunning = this.clock > 0;
     }

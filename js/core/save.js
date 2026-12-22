@@ -6,6 +6,7 @@
 const Save = (() => {
   const KEY = 'retrobb_career_v1';
   const SKEY = 'retrobb_settings_v1';
+  // speed: GAME SPEED, an index into GAME_SPEEDS (match.js): 0 slow, 1 normal, 2 fast
   const DEFAULTS = {
     sfx: 0.8, music: 0.5, shake: true, scanlines: false, meter: true,
     autoSubs: true, defense: 'manual', touchSize: 1, quarterLen: 3, speed: 1,

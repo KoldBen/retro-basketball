@@ -10,12 +10,14 @@ Screens.settings = {
     Scr.bg(L && L.user ? L.teams[L.user.teamId] : null);
     Scr.header('SETTINGS', { noTeam: !L, noCC: !L });
     const x = S.x + 60, w = 360;
-    Gfx.panel(x - 10, S.y + 26, w + 20, 214, {});
-    let y = S.y + 34;
-    const row = (id, label, val, fn, sub) => { optionRow(id, x, y, w, label, val, fn, sub); y += sub ? 24 : 18; };
+    Gfx.panel(x - 10, S.y + 26, w + 20, 220, {});
+    let y = S.y + 32;
+    const row = (id, label, val, fn, sub) => { optionRow(id, x, y, w, label, val, fn, sub); y += sub ? 23 : 17; };
     const vol = (v) => Math.round(v * 10) + ' / 10';
     row('s_sfx', 'SOUND EFFECTS', vol(st.sfx), d => { st.sfx = U.clamp(Math.round((st.sfx + d * 0.1) * 10) / 10, 0, 1); Game.applySettings(); Snd.click(); });
     row('s_mus', 'MUSIC', vol(st.music), d => { st.music = U.clamp(Math.round((st.music + d * 0.1) * 10) / 10, 0, 1); Game.applySettings(); });
+    const sp = GAME_SPEEDS[st.speed] ? st.speed : 1;
+    row('s_speed', 'GAME SPEED', GAME_SPEEDS[sp].name, d => { st.speed = (sp + d + 3) % 3; Game.applySettings(); });
     row('s_meter', 'SHOT METER', st.meter ? 'ON' : 'OFF', () => { st.meter = !st.meter; Game.applySettings(); });
     row('s_def', 'DEFENSE', st.defense === 'auto' ? 'AUTO (SIM)' : 'YOU CONTROL', () => { st.defense = st.defense === 'auto' ? 'manual' : 'auto'; Game.applySettings(); }, st.defense === 'auto' ? 'OPPONENT POSSESSIONS FAST-FORWARD' : null);
     row('s_subs', 'AUTO SUBSTITUTIONS', st.autoSubs ? 'ON' : 'OFF', () => { st.autoSubs = !st.autoSubs; Game.applySettings(); });

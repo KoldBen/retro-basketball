@@ -382,13 +382,15 @@ Screens.match = {
       Font.draw(label, x + 12, yy + 4, '#c8cce0');
       if (UI.button(id, x + w - 102, yy, 90, 14, val, {})) fn();
     };
-    tog('o_meter', y + 20, 'SHOT METER', st.meter ? 'ON' : 'OFF', () => { st.meter = !st.meter; });
-    tog('o_def', y + 38, 'DEFENSE', st.defense === 'auto' ? 'AUTO (SIM)' : 'YOU CONTROL', () => { st.defense = st.defense === 'auto' ? 'manual' : 'auto'; });
-    tog('o_hint', y + 56, 'CONTROL HINTS', st.hints ? 'ON' : 'OFF', () => { st.hints = !st.hints; });
-    tog('o_shake', y + 74, 'SCREEN SHAKE', st.shake ? 'ON' : 'OFF', () => { st.shake = !st.shake; });
-    tog('o_sfx', y + 92, 'SOUND FX', Math.round(st.sfx * 10) + '/10', () => { st.sfx = st.sfx >= 1 ? 0 : Math.round((st.sfx + 0.1) * 10) / 10; });
-    tog('o_mus', y + 110, 'MUSIC', Math.round(st.music * 10) + '/10', () => { st.music = st.music >= 1 ? 0 : Math.round((st.music + 0.1) * 10) / 10; });
-    tog('o_auto', y + 128, 'AUTO SUBS', st.autoSubs ? 'ON' : 'OFF', () => { st.autoSubs = !st.autoSubs; });
+    const sp = GAME_SPEEDS[st.speed] ? st.speed : 1;
+    tog('o_speed', y + 20, 'GAME SPEED', GAME_SPEEDS[sp].name, () => { st.speed = (sp + 1) % 3; });
+    tog('o_meter', y + 38, 'SHOT METER', st.meter ? 'ON' : 'OFF', () => { st.meter = !st.meter; });
+    tog('o_def', y + 56, 'DEFENSE', st.defense === 'auto' ? 'AUTO (SIM)' : 'YOU CONTROL', () => { st.defense = st.defense === 'auto' ? 'manual' : 'auto'; });
+    tog('o_hint', y + 74, 'CONTROL HINTS', st.hints ? 'ON' : 'OFF', () => { st.hints = !st.hints; });
+    tog('o_shake', y + 92, 'SCREEN SHAKE', st.shake ? 'ON' : 'OFF', () => { st.shake = !st.shake; });
+    tog('o_sfx', y + 110, 'SOUND FX', Math.round(st.sfx * 10) + '/10', () => { st.sfx = st.sfx >= 1 ? 0 : Math.round((st.sfx + 0.1) * 10) / 10; });
+    tog('o_mus', y + 128, 'MUSIC', Math.round(st.music * 10) + '/10', () => { st.music = st.music >= 1 ? 0 : Math.round((st.music + 0.1) * 10) / 10; });
+    tog('o_auto', y + 146, 'AUTO SUBS', st.autoSubs ? 'ON' : 'OFF', () => { st.autoSubs = !st.autoSubs; });
     if (UI.button('o_back', x + w / 2 - 40, y + h - 22, 80, 15, 'BACK', { style: 'primary' }) || UI.back()) { Game.applySettings(); this.view = 'menu'; }
   },
 };
