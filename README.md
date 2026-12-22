@@ -4,6 +4,8 @@ A retro pixel-art basketball game: arcade 5-on-5 action on the court plus a full
 franchise career. Teams are based on the 30 NBA cities (names and colors); every
 player is fictional.
 
+**Play it online: https://koldben.github.io/retro-basketball/**
+
 ## How to play
 
 Double-click `index.html` (any modern browser: Chrome, Edge, Firefox, Safari).
