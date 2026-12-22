@@ -51,6 +51,10 @@ Screens.hub = {
     if (pend.length) UI.toast(pend.length === 1 ? '1 MESSAGE NEEDS YOUR ATTENTION' : pend.length + ' MESSAGES NEED YOUR ATTENTION', UI.C.gold);
   },
   update(dt) { this.t += dt; },
+
+  // Layout: the menu runs down the left in three labelled groups. On the right, the
+  // next game sits on top, team status and standings below it, then the last result
+  // and the news. Save & quit and settings sit bottom left, where BACK is elsewhere.
   draw() {
     const L = Game.league;
     if (!L || L.phase === 'offseason') return;
@@ -59,167 +63,240 @@ Screens.hub = {
     Scr.bg(ut);
     const rank = League.confRank(L, ut);
     Scr.header(League.teamName(ut).toUpperCase(), { sub: `${ut.w}-${ut.l}  ${U.ordinal(rank)} ${ut.conf === 'E' ? 'EAST' : 'WEST'}` });
-    const lx = S.x + 6, rx = S.x + 244;
-    this.drawGameCard(L, lx, S.y + 26, 232, 92);
-    this.drawLastGame(L, lx, S.y + 122, 232);
-    this.drawMeters(L, lx, S.y + 140, 232, 62);
-    this.drawMenu(L, rx, S.y + 26);
-    this.drawStandings(L, rx, S.y + 168, 230, 78);
-    this.drawTicker(L, S.y + 206, lx, 232);
-    // season label
-    Font.draw(`SEASON ${L.year}-${String(L.year + 1).slice(2)}`, S.x + 6, S.y + 258, '#4a5280');
-    if (L.phase === 'regular') {
-      const left = L.tradeDeadlineDay - L.day;
-      Font.draw(left > 0 ? 'TRADE DEADLINE IN ' + U.plural(left, 'GAME') : 'TRADE DEADLINE PASSED', S.x + 474, S.y + 258, left > 0 && left <= 3 ? '#ffd23f' : '#4a5280', { align: 'right' });
-    }
+    const top = S.y + 26, mx = S.x + 116, mw = 358;
+    this.drawMenu(L, S.x + 6, top, 104, 218);
+    this.drawGameCard(L, mx, top, mw, 88);
+    this.drawMeters(L, mx, top + 93, 184, 80);
+    this.drawStandings(L, mx + 190, top + 93, mw - 190, 80);
+    this.drawNews(L, mx, top + 178, mw, 40);
+    this.drawFooter(L, S.x + 6, S.y + 250);
   },
+
+  // ---------- next game ----------
   drawGameCard(L, x, y, w, h) {
+    const C = UI.C;
+    const ut = L.teams[L.user.teamId];
+    // a row of buttons centred along the bottom of the card; returns its left edge
+    const buttons = (list) => {
+      const total = list.reduce((s, b) => s + b.w, 0) + (list.length - 1) * 6;
+      const x0 = x + Math.floor((w - total) / 2);
+      let bx = x0;
+      for (const b of list) {
+        if (UI.button(b.id, bx, y + h - 23, b.w, 18, b.label, { style: b.style || 'normal', autofocus: b.focus })) b.fn();
+        bx += b.w + 6;
+      }
+      return x0;
+    };
     if (AllStar.pending(L)) {
-      Gfx.panel(x, y, w, h, { title: 'ALL-STAR WEEKEND', titleColor: '#ffd23f' });
-      // twinkling stars beside the button, clear of the text
-      for (let i = 0; i < 5; i++) Font.draw('\u2605', x + w - 18 - i * 13, y + h - 21 + (i % 2) * 5 + Math.round(Math.sin(this.t * 3 + i) * 2), i % 2 ? '#ffd23f' : '#ffffff');
+      Gfx.panel(x, y, w, h, { title: 'ALL-STAR WEEKEND', titleColor: C.gold });
       const mine = L.allStar.east.concat(L.allStar.west).map(id => L.players[id]).filter(p => p && p.teamId === L.user.teamId);
-      Font.draw('THE BEST OF THE EAST AND WEST', x + 10, y + 20, '#ffffff');
-      Font.draw('MEET THIS WEEKEND.', x + 10, y + 30, '#ffffff');
-      Font.draw(mine.length ? 'YOUR ALL-STARS: ' + mine.map(p => p.last.toUpperCase()).join(', ').slice(0, 26) : 'NO SELECTIONS FOR YOUR TEAM', x + 10, y + 44, mine.length ? '#ffd23f' : '#8a92b8');
-      if (UI.button('hub_allstar', x + 8, y + h - 24, 150, 18, 'ALL-STAR GAME \u25B6', { style: 'primary', autofocus: true })) Game.go('allstar');
+      Font.draw('THE BEST OF THE EAST AND WEST MEET THIS WEEKEND.', x + w / 2, y + 26, '#ffffff', { align: 'center' });
+      const names = mine.length ? 'YOUR ALL-STARS: ' + mine.map(p => p.last.toUpperCase()).join(', ') : 'NO SELECTIONS FOR YOUR TEAM THIS YEAR';
+      Font.draw(Font.fit(names, w - 24), x + w / 2, y + 40, mine.length ? C.gold : C.dim, { align: 'center' });
+      const bx = buttons([{ id: 'hub_allstar', label: 'ALL-STAR GAME ▶', w: 150, style: 'primary', focus: true, fn: () => Game.go('allstar') }]);
+      // twinkling stars on both sides of the button
+      for (let i = 0; i < 4; i++) {
+        const tw = Math.round(Math.sin(this.t * 3 + i) * 2), col = i % 2 ? C.gold : '#ffffff';
+        Font.draw('★', bx - 18 - i * 13, y + h - 21 + (i % 2) * 4 + tw, col);
+        Font.draw('★', bx + 162 + i * 13, y + h - 21 + ((i + 1) % 2) * 4 - tw, col);
+      }
       return;
     }
     const g = League.userGameToday(L);
-    const ut = L.teams[L.user.teamId];
-    let title;
-    if (L.phase === 'regular') title = `NEXT GAME  ·  ${L.day + 1} OF ${L.schedule.length}`;
-    else title = 'PLAYOFFS  ·  ' + League.roundName(L, L.playoffs.round);
+    const title = L.phase === 'regular' ? `NEXT GAME  ·  ${L.day + 1} OF ${L.schedule.length}` : 'PLAYOFFS  ·  ' + League.roundName(L, L.playoffs.round);
     Gfx.panel(x, y, w, h, { title });
     if (g) {
       const home = g.h === ut.id;
       const opp = L.teams[home ? g.a : g.h];
-      const b = Sprites.badge(opp, 2);
-      Gfx.ctx.drawImage(b, x + 10, y + 20);
-      Font.draw(home ? 'VS' : '@', x + 16 + b.width, y + 22, '#ffd23f', { scale: 2 });
-      const nx = x + 46 + b.width, nw = x + w - 6 - nx;
-      Font.draw(Font.fit(opp.city.toUpperCase(), nw), nx, y + 20, '#8a92b8');
-      Font.draw(Font.fit(opp.name.toUpperCase(), nw), nx, y + 30, '#ffffff');
-      Font.draw(`${opp.w}-${opp.l}  ${U.ordinal(League.confRank(L, opp))} ${opp.conf === 'E' ? 'EAST' : 'WEST'}`, nx, y + 40, '#8a92b8');
-      UI.stars(x + 12, y + 50, teamStars(L, opp));
-      if (League.isRival(L, ut.id, opp.id)) {
-        const blink = Math.floor(this.t * 2) % 2 === 0;
-        Gfx.rect(x + 56, y + 49, 40, 9, blink ? '#c0262f' : '#8a1b25');
-        Font.draw('RIVAL', x + 76, y + 50, '#ffffff', { align: 'center' });
-      }
+      // right end of the title bar: the series score, a rivalry, or how the team is rolling
+      const tagX = x + w - 8, tagY = y + 4;
       if (L.phase === 'playoffs') {
         const s = League.userSeries(L);
         const mine = s.hi === ut.id ? s.wh : s.wl, theirs = s.hi === ut.id ? s.wl : s.wh;
-        Font.draw(`SERIES ${mine}-${theirs}  ·  BEST OF ${s.bestOf}`, x + w - 8, y + 50, mine > theirs ? '#3ddc84' : mine < theirs ? '#ff4d5e' : '#ffffff', { align: 'right' });
-      } else {
-        const streak = ut.streak > 0 ? 'W' + ut.streak : ut.streak < 0 ? 'L' + (-ut.streak) : '-';
-        if (ut.w + ut.l === 0) Font.draw('SEASON OPENER', x + w - 8, y + 50, '#8a92b8', { align: 'right' });
-        else Font.draw('STREAK ' + streak, x + w - 8, y + 50, ut.streak > 0 ? '#3ddc84' : ut.streak < 0 ? '#ff4d5e' : '#8a92b8', { align: 'right' });
-      }
-      if (UI.button('hub_play', x + 8, y + h - 24, 110, 18, 'PLAY ▶', { style: 'primary', autofocus: true })) Game.go('pregame');
-      if (UI.button('hub_sim', x + 122, y + h - 24, 50, 18, 'SIM', {})) this.simOne();
-      if (L.phase === 'regular' && UI.button('hub_sim5', x + 176, y + h - 24, 48, 18, 'SIM 5', {})) this.simMany(5);
+        Font.draw(`SERIES ${mine}-${theirs}  ·  BEST OF ${s.bestOf}`, tagX, tagY, mine > theirs ? C.good : mine < theirs ? C.bad : '#ffffff', { align: 'right' });
+      } else if (League.isRival(L, ut.id, opp.id)) {
+        const tw = Font.measure('RIVALRY GAME');
+        Gfx.rect(tagX - tw - 4, tagY - 1, tw + 8, 9, '#c0262f');
+        Font.draw('RIVALRY GAME', tagX, tagY, '#ffffff', { align: 'right' });
+      } else if (ut.w + ut.l === 0) Font.draw('SEASON OPENER', tagX, tagY, C.dim, { align: 'right' });
+      else if (Math.abs(ut.streak) >= 2) Font.draw((ut.streak > 0 ? 'WON ' : 'LOST ') + Math.abs(ut.streak) + ' IN A ROW', tagX, tagY, ut.streak > 0 ? C.good : C.bad, { align: 'right' });
+      // the matchup: your team on the left, the opponent on the right
+      this.drawSide(L, ut, x + 10, y + 18, 1, w / 2 - 26);
+      this.drawSide(L, opp, x + w - 10, y + 18, -1, w / 2 - 26);
+      Font.draw(home ? 'VS' : '@', x + w / 2, y + 26, C.gold, { scale: 2, align: 'center' });
+      const list = [{ id: 'hub_play', label: 'PLAY ▶', w: 120, style: 'primary', focus: true, fn: () => Game.go('pregame') }, { id: 'hub_sim', label: 'SIM', w: 56, fn: () => this.simOne() }];
+      if (L.phase === 'regular') list.push({ id: 'hub_sim5', label: 'SIM 5', w: 56, fn: () => this.simMany(5) });
+      buttons(list);
     } else if (L.phase === 'playoffs') {
       const alive = League.userAlive(L);
       const s = League.userSeries(L);
+      const won = !!(s && s.done && s.winner === ut.id);
       let msg;
-      if (s && s.done && s.winner === ut.id) msg = 'SERIES WON! WAITING FOR THE NEXT ROUND.';
+      if (won) msg = 'SERIES WON! WAITING FOR THE NEXT ROUND.';
       else if (!L.user.madePlayoffs) msg = 'YOU MISSED THE PLAYOFFS. THE TITLE CHASE GOES ON WITHOUT YOU.';
       else msg = 'YOUR SEASON IS OVER. THE PLAYOFFS CONTINUE.';
-      U.wrapText(msg, 36).forEach((l, i) => Font.draw(l, x + 10, y + 22 + i * 10, '#c8cce0'));
-      if (UI.button('hub_cont', x + 8, y + h - 24, 140, 18, alive || (s && s.done && s.winner === ut.id) ? 'CONTINUE ▶' : 'SIM TO FINALS ▶', { style: 'primary', autofocus: true })) this.simPlayoffs(!(s && s.done && s.winner === ut.id));
-      if (UI.button('hub_bracket', x + 152, y + h - 24, 72, 18, 'BRACKET', {})) Game.go('bracket');
+      U.wrapText(msg, 52).forEach((l, i) => Font.draw(l, x + w / 2, y + 30 + i * 11, '#c8cce0', { align: 'center' }));
+      buttons([
+        { id: 'hub_cont', label: alive || won ? 'CONTINUE ▶' : 'SIM TO FINALS ▶', w: 140, style: 'primary', focus: true, fn: () => this.simPlayoffs(!won) },
+        { id: 'hub_bracket', label: 'BRACKET', w: 72, fn: () => Game.go('bracket') },
+      ]);
     }
   },
-  drawLastGame(L, x, y, w) {
-    const lg = L.user.lastGame;
-    if (!lg) { Font.draw('FIRST GAME OF THE SEASON COMING UP!', x + 2, y + 4, '#8a92b8'); return; }
-    const res = (lg.won ? 'W ' : 'L ') + lg.us + '-' + lg.them + (lg.ot ? ' OT' : '');
-    Font.draw('LAST:', x + 2, y + 2, '#8a92b8');
-    Font.draw(res, x + 32, y + 2, lg.won ? '#3ddc84' : '#ff4d5e');
-    Font.draw((lg.home ? 'VS ' : '@ ') + lg.opp, x + 36 + Font.measure(res), y + 2, '#ffffff');
-    if (lg.best) {
-      const p = L.players[lg.best.pid];
-      if (p) Font.draw(`${p.last.toUpperCase()} ${lg.best.pts}P ${lg.best.reb}R ${lg.best.ast}A`, x + w - 2, y + 2, '#c8cce0', { align: 'right' });
-    }
+  // one side of the matchup: badge on the outer edge with the team rating under it,
+  // then city, name, and record with conference rank toward the middle
+  drawSide(L, t, edge, y, dir, maxW) {
+    const C = UI.C;
+    const b = Sprites.badge(t, 2);
+    const bx = dir > 0 ? edge : edge - b.width;
+    Gfx.ctx.drawImage(b, bx, y);
+    UI.stars(bx + Math.round((b.width - 39) / 2), y + 33, teamStars(L, t));
+    const tx = dir > 0 ? bx + b.width + 6 : bx - 6;
+    const tw = maxW - b.width - 6;
+    const al = dir > 0 ? 'left' : 'right';
+    Font.draw(Font.fit(t.city.toUpperCase(), tw), tx, y + 2, C.dim, { align: al });
+    Font.draw(Font.fit(t.name.toUpperCase(), tw), tx, y + 12, '#ffffff', { align: al });
+    const rec = `${t.w}-${t.l}`, rk = `${U.ordinal(League.confRank(L, t))} ${t.conf === 'E' ? 'EAST' : 'WEST'}`;
+    const lx = dir > 0 ? tx : tx - Font.measure(rec) - 12 - Font.measure(rk);
+    Font.draw(rec, lx, y + 22, '#ffffff');
+    Font.draw(rk, lx + Font.measure(rec) + 12, y + 22, C.dim);
   },
+
+  // ---------- team status ----------
   drawMeters(L, x, y, w, h) {
-    const u = L.user;
-    Gfx.panel(x, y, w, h, {});
-    Scr.meter(x + 8, y + 7, w - 16, 'FANS', u.fan);
-    Scr.meter(x + 8, y + 18, w - 16, 'OWNER', u.owner, u.owner < 30 ? '#ff4d5e' : null);
-    Scr.meter(x + 8, y + 29, w - 16, 'CHEMISTRY', u.chem);
-    Font.draw('GOAL:', x + 8, y + 42, '#8a92b8');
-    Font.draw(Font.fit(u.expectation ? u.expectation.text : '', w - 50), x + 40, y + 42, '#ffd23f');
+    const C = UI.C, u = L.user;
+    Gfx.panel(x, y, w, h, { title: 'TEAM STATUS' });
+    Scr.meter(x + 8, y + 16, w - 16, 'FANS', u.fan);
+    Scr.meter(x + 8, y + 26, w - 16, 'OWNER', u.owner, u.owner < 30 ? C.bad : null);
+    Scr.meter(x + 8, y + 36, w - 16, 'CHEMISTRY', u.chem);
+    Gfx.hline(x + 8, y + 46, w - 16, '#262f5e');
+    Font.draw('GOAL', x + 8, y + 49, C.dim);
+    U.wrapText(u.expectation ? u.expectation.text : '', Math.floor((w - 52) / 6)).slice(0, 2)
+      .forEach((l, i) => Font.draw(l, x + 44, y + 49 + i * 9, C.gold));
     const pay = League.payroll(L, L.teams[u.teamId]);
-    Font.draw('PAYROLL ' + U.money(pay) + ' / ' + U.money(League.CAP), x + 8, y + 52, pay > League.CAP ? '#ff4d5e' : '#8a92b8');
+    Font.draw('PAYROLL', x + 8, y + 68, C.dim);
+    Font.draw(U.money(pay) + ' / ' + U.money(League.CAP), x + 56, y + 68, pay > League.CAP ? C.bad : '#ffffff');
   },
-  drawMenu(L, x, y) {
+
+  // ---------- conference standings: the top six, or the top five plus you ----------
+  drawStandings(L, x, y, w, h) {
+    const C = UI.C;
+    const ut = L.teams[L.user.teamId];
+    const st = League.standings(L, ut.conf);
+    Gfx.panel(x, y, w, h, { title: (ut.conf === 'E' ? 'EAST' : 'WEST') + ' STANDINGS' });
+    const idx = st.indexOf(ut);
+    const rows = idx >= 6 ? st.slice(0, 5).concat([ut]) : st.slice(0, 6);
+    rows.forEach((t, i) => {
+      const r = st.indexOf(t) + 1;
+      const yy = y + 17 + i * 10;
+      const me = t === ut;
+      if (me) Gfx.rect(x + 3, yy - 2, w - 6, 10, '#2a3570');
+      Font.draw(r + '.', x + 22, yy, r <= L.settings.playoffTeams ? C.good : C.dim, { align: 'right' });
+      Font.draw(Font.fit(t.abbr + ' ' + t.name.toUpperCase(), w - 68), x + 27, yy, me ? C.gold : '#ffffff');
+      Font.draw(t.w + '-' + t.l, x + w - 8, yy, me ? C.gold : '#c8cce0', { align: 'right' });
+    });
+  },
+
+  // ---------- last result and news (one headline at a time) ----------
+  drawNews(L, x, y, w, h) {
+    const C = UI.C;
+    Gfx.panel(x, y, w, h, {});
+    const vx = x + 66;
+    Font.draw('LAST GAME', x + 8, y + 5, C.dim);
+    const lg = L.user.lastGame;
+    if (!lg) Font.draw('FIRST GAME OF THE SEASON COMING UP!', vx, y + 5, '#c8cce0');
+    else {
+      const res = (lg.won ? 'W ' : 'L ') + lg.us + '-' + lg.them + (lg.ot ? ' OT' : '');
+      Font.draw(res, vx, y + 5, lg.won ? C.good : C.bad);
+      Font.draw((lg.home ? 'VS ' : '@ ') + lg.opp, vx + Font.measure(res) + 6, y + 5, '#ffffff');
+      const p = lg.best && L.players[lg.best.pid];
+      if (p) Font.draw(`${p.last.toUpperCase()} ${lg.best.pts}P ${lg.best.reb}R ${lg.best.ast}A`, x + w - 8, y + 5, '#c8cce0', { align: 'right' });
+    }
+    Gfx.hline(x + 6, y + 15, w - 12, '#262f5e');
+    const items = this.newsItems(L);
+    const it = items[Math.floor(this.t / 6) % items.length];
+    Font.draw(it.tip ? 'TIP' : 'NEWS', x + 8, y + 19, it.tip ? C.blue : C.bad);
+    const lines = U.wrapText(it.text, Math.floor((w - 74) / 6));
+    lines.slice(0, 2).forEach((l, i) => Font.draw(i === 1 && lines.length > 2 ? Font.fit(l + ' ' + lines[2], w - 74) : l, vx, y + 19 + i * 9, '#c8cce0'));
+  },
+  // the latest league headlines, with a coaching tip first
+  newsItems(L) {
+    const TIPS = [
+      'OPEN SHOTS GO IN FAR MORE OFTEN - MOVE THE BALL',
+      'SPEND CC ON THE TRAINING CENTER TO GROW YOUNG PLAYERS FASTER',
+      'UNHAPPY PLAYERS HURT CHEMISTRY - GIVE THEM MINUTES OR A TEAM DINNER',
+      'RIVALRY WINS PAY EXTRA COACH CREDITS',
+      'UPGRADE SCOUTING TO SEE DRAFT PROSPECTS CLEARLY',
+      'PERFECT RELEASES (GREEN) ADD A BIG BOOST TO YOUR SHOT',
+      'TRADE OFFERS FROM OTHER TEAMS SHOW UP IN YOUR INBOX',
+      'NEW TO THE GAME? TRY THE TUTORIAL FROM THE TITLE SCREEN',
+      'SET YOUR GAME PLAN ON GAME DAY - RUN & GUN, POUND INSIDE, PRESSURE D',
+      'TRAILING LATE? SWIPE AT THE BALL TO FOUL AND STOP THE CLOCK',
+      'SHARPEN YOUR NERVES IN CLUTCH TIME ON THE TITLE SCREEN',
+      'BACK UP YOUR CAREER FROM SETTINGS BEFORE CLEARING BROWSER DATA',
+    ];
+    const tip = { tip: true, text: TIPS[Math.floor(L.day + L.year) % TIPS.length] };
+    return [tip].concat(L.news.slice(0, 3).map(n => ({ text: n.text })));
+  },
+
+  // ---------- menu ----------
+  drawMenu(L, x, y, w, h) {
     const unread = Career.unread(L);
     const trades = L.phase === 'regular' && L.day < L.tradeDeadlineDay;
-    const items = [
-      ['roster', 'ROSTER'], ['standings', 'STANDINGS'],
-      ['schedule', 'SCHEDULE'], ['leaders', 'LEAGUE STATS'],
-      ['inbox', 'INBOX', unread], ['office', 'FRONT OFFICE'],
-      ['trade', 'TRADES', 0, !trades], ['freeagents', 'FREE AGENTS'],
-      ['draftscout', 'DRAFT SCOUTING'], ['history', 'HISTORY'],
-      ['settings', 'SETTINGS'], ['quit', 'SAVE & QUIT'],
+    const groups = [
+      ['MY TEAM', [['roster', 'ROSTER'], ['inbox', 'INBOX', unread], ['office', 'FRONT OFFICE']]],
+      ['PLAYER MOVES', [['trade', 'TRADES', 0, !trades], ['freeagents', 'FREE AGENTS'], ['draftscout', 'DRAFT SCOUTING']]],
+      ['LEAGUE', [['standings', 'STANDINGS'], ['schedule', 'SCHEDULE'], ['leaders', 'LEAGUE STATS'], ['history', 'HISTORY']]],
     ];
-    items.forEach(([id, label, badge, disabled], i) => {
-      const bx = x + (i % 2) * 116, by = y + Math.floor(i / 2) * 23;
-      if (UI.button('hub_' + id, bx, by, 112, 19, label, { badge: badge || 0, disabled, style: id === 'quit' ? 'ghost' : 'normal' })) this.menu(id);
-    });
+    Gfx.panel(x, y, w, h, {});
+    let yy = y + 5;
+    for (const [group, items] of groups) {
+      Font.draw(group, x + 7, yy, UI.C.dim);
+      const gw = Font.measure(group);
+      Gfx.hline(x + 11 + gw, yy + 3, w - 18 - gw, '#2a3264');
+      yy += 11;
+      for (const [id, label, badge, disabled] of items) {
+        // the tap area fills the whole row pitch (easier on a tablet); the row itself is drawn 15px tall
+        const draw = (bx, by, bw, bh, st) => this.drawMenuItem(bx, by, bw, 15, label, st, badge, disabled);
+        if (UI.button('hub_' + id, x + 4, yy, w - 8, 17, label, { disabled, draw })) this.menu(id);
+        yy += 17;
+      }
+      yy += 3;
+    }
+  },
+  // a flat list row: lighter with an accent bar on the left when focused
+  drawMenuItem(x, y, w, h, label, st, badge, disabled) {
+    const C = UI.C;
+    const on = (st.focus || st.hover) && !disabled;
+    const oy = st.down ? 1 : 0;
+    Gfx.rect(x, y + oy, w, h, disabled ? '#141932' : on ? '#2c3876' : '#1d2449');
+    if (on) Gfx.rect(x, y + oy, 2, h, C.accent);
+    Font.draw(label, x + 8, y + 4 + oy, disabled ? C.dark : on ? '#ffffff' : '#d0d5ee', { shadow: '#05060d' });
+    if (badge) {
+      const s = String(badge), bw = Math.max(9, Font.measure(s) + 5);
+      Gfx.rect(x + w - bw - 3, y + 3 + oy, bw, 8, C.bad);
+      Font.draw(s, x + w - 3 - Math.floor(bw / 2), y + 4 + oy, '#ffffff', { align: 'center' });
+    }
+  },
+  // bottom row: save & quit and settings on the left, the season on the right
+  drawFooter(L, x, y) {
+    const C = UI.C;
+    if (UI.button('hub_quit', x, y, 74, 15, 'SAVE & QUIT', { style: 'ghost' })) this.menu('quit');
+    if (UI.button('hub_settings', x + 78, y, 62, 15, 'SETTINGS', { style: 'ghost' })) this.menu('settings');
+    let right = x + 468;
+    if (L.phase === 'regular') {
+      const left = L.tradeDeadlineDay - L.day;
+      const dl = left > 0 ? 'TRADE DEADLINE IN ' + U.plural(left, 'GAME') : 'TRADE DEADLINE PASSED';
+      Font.draw(dl, right, y + 4, left > 0 && left <= 3 ? C.gold : C.dark, { align: 'right' });
+      right -= Font.measure(dl) + 14;
+    }
+    Font.draw(`SEASON ${L.year}-${String(L.year + 1).slice(2)}`, right, y + 4, C.dark, { align: 'right' });
   },
   menu(id) {
     if (id === 'quit') { Game.save(); UI.toast('GAME SAVED'); Game.league = null; Game.go('title'); return; }
     if (id === 'trade') { Game.go('trade'); return; }
     Game.go(id, { back: 'hub' });
   },
-  drawStandings(L, x, y, w, h) {
-    const ut = L.teams[L.user.teamId];
-    const st = League.standings(L, ut.conf);
-    Gfx.panel(x, y, w, h, { title: (ut.conf === 'E' ? 'EAST' : 'WEST') + ' STANDINGS' });
-    const idx = st.indexOf(ut);
-    let rows = st.slice(0, 5);
-    if (idx >= 5) rows = st.slice(0, 4).concat([ut]);
-    rows.forEach((t, i) => {
-      const r = st.indexOf(t) + 1;
-      const yy = y + 17 + i * 11;
-      const me = t === ut;
-      if (me) Gfx.rect(x + 3, yy - 2, w - 6, 10, '#2a3570');
-      Font.draw(r + '.', x + 8, yy, r <= L.settings.playoffTeams ? '#3ddc84' : '#8a92b8');
-      Font.draw(t.abbr + ' ' + t.name.toUpperCase(), x + 24, yy, me ? '#ffd23f' : '#ffffff');
-      Font.draw(t.w + '-' + t.l, x + w - 8, yy, '#ffffff', { align: 'right' });
-    });
-  },
-  drawTicker(L, y, x, w) {
-    const TIPS = [
-      'TIP: OPEN SHOTS GO IN FAR MORE OFTEN - MOVE THE BALL',
-      'TIP: SPEND CC ON THE TRAINING CENTER TO GROW YOUNG PLAYERS FASTER',
-      'TIP: UNHAPPY PLAYERS HURT CHEMISTRY - GIVE THEM MINUTES OR A TEAM DINNER',
-      'TIP: RIVALRY WINS PAY EXTRA COACH CREDITS',
-      'TIP: UPGRADE SCOUTING TO SEE DRAFT PROSPECTS CLEARLY',
-      'TIP: PERFECT RELEASES (GREEN) ADD A BIG BOOST TO YOUR SHOT',
-      'TIP: TRADE OFFERS FROM OTHER TEAMS SHOW UP IN YOUR INBOX',
-      'TIP: NEW TO THE GAME? TRY THE TUTORIAL FROM THE TITLE SCREEN',
-      'TIP: SET YOUR GAME PLAN ON GAME DAY - RUN & GUN, POUND INSIDE, PRESSURE D',
-      'TIP: TRAILING LATE? SWIPE AT THE BALL TO FOUL AND STOP THE CLOCK',
-      'TIP: SHARPEN YOUR NERVES IN CLUTCH TIME ON THE TITLE SCREEN',
-      'TIP: BACK UP YOUR CAREER FROM SETTINGS BEFORE CLEARING BROWSER DATA',
-    ];
-    const tip = TIPS[Math.floor(L.day + L.year) % TIPS.length];
-    const news = [tip].concat(L.news.slice(0, 8).map(n => n.text)).join('   ★   ');
-    if (!news) return;
-    Gfx.rect(x, y, w, 11, '#05060d');
-    Gfx.rect(x + 1, y + 1, 30, 9, '#c0262f');
-    Font.draw('NEWS', x + 4, y + 2, '#ffffff');
-    const ctx = Gfx.ctx;
-    ctx.save(); ctx.beginPath(); ctx.rect(x + 33, y + 1, w - 34, 9); ctx.clip();
-    const tw = Font.measure(news) + 60;
-    const off = Math.floor(this.t * 28) % tw;
-    for (let xx = x + 33 - off; xx < x + w; xx += tw) Font.draw(news, xx, y + 2, '#c8cce0');
-    ctx.restore();
-  },
+
   simOne() {
     const L = Game.league;
     const out = recordUserGame(L, null);
